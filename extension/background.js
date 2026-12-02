@@ -38,14 +38,21 @@ async function copyFile(url) {
 function fileName(res, url) {
   const cd = res.headers.get("content-disposition") || "";
   let m = cd.match(/filename\*\s*=\s*[^']*''([^;]+)/i);
-  if (m) { try { return decodeURIComponent(m[1].trim().replace(/^"|"$/g, "")); } catch {} }
+  if (m) return decode(m[1]);
   m = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i);
-  if (m) return m[1].trim();
+  if (m) return decode(m[1]);
   try {
     const last = new URL(res.url || url).pathname.split("/").filter(Boolean).pop();
-    if (last) return decodeURIComponent(last);
+    if (last) return decode(last);
   } catch {}
   return "download";
+}
+
+// Many servers percent-encode the name even in plain filename="…" (Chrome's own
+// downloader decodes it too), so always try to decode; keep it as-is if invalid.
+function decode(name) {
+  name = name.trim().replace(/^"|"$/g, "");
+  try { return decodeURIComponent(name); } catch { return name; }
 }
 
 function toBase64(bytes) {
