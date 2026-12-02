@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Copy Linked File",
+  "version": "1.0",
+  "description": "Right-click a link: download it and put the file itself on the clipboard.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq95eU1unijZ2ZhGPZ6Xc9YbyuLfvBlbwmZCXeUr4AGGNWbfRDmWgnOqVAL2YU1qcWW4HCRJ5pFUXvx3GHTaKEreGFiR7SmdvqAAQY+0UMaCzQvZzSbqJz93Ckd3BMROMFNAUM8+gAX9dfG8HAfKemhyCF4yWO2T1iPvdHCO1DMMqdGAmzGXQcqHr0yD4k/mr0YI6TvU94xzUEUvEyMgWM6isLZxo0FzaZz4ZVheY+eUpjotDlA0WHzXRPg3xXQt4o/ffCB7QsKTuYGmdTgwFkvvqu6sQPFzLOQG6d7f0IP7hML+clO8I54U8Gg/UHl08a+jCTznqojvLFT0iS7nzLQIDAQAB",
+  "permissions": ["contextMenus", "downloads", "nativeMessaging"],
+  "background": { "service_worker": "background.js" }
+}
