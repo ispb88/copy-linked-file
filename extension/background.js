@@ -1,38 +1,57 @@
 const HOST = "io.github.ispb88.copylinkedfile";
-const pending = new Map(); // downloadId -> true
+const CHUNK = 8 * 1024 * 1024; // bytes per native message (base64 keeps it under Chrome's limit)
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "copy-file",
-    title: "Copy link contents to clipboard",
-    contexts: ["link", "image", "video", "audio"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "copy-file",
+      title: "Copy file to clipboard",
+      contexts: ["link", "image", "video", "audio"],
+    });
   });
 });
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
+chrome.contextMenus.onClicked.addListener((info) => {
   const url = info.linkUrl || info.srcUrl;
-  if (!url) return;
+  if (url) copyFile(url);
+});
+
+async function copyFile(url) {
+  const port = chrome.runtime.connectNative(HOST);
+  port.onDisconnect.addListener(() => void chrome.runtime.lastError);
   try {
-    const id = await chrome.downloads.download({ url, saveAs: false, conflictAction: "uniquify" });
-    pending.set(id, true);
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const name = fileName(res, url);
+    const mime = (res.headers.get("content-type") || "").split(";")[0].trim();
+    port.postMessage({ type: "start", name, mime, size: buf.length });
+    for (let i = 0; i < buf.length; i += CHUNK) {
+      port.postMessage({ type: "chunk", data: toBase64(buf.subarray(i, i + CHUNK)) });
+    }
+    port.postMessage({ type: "end" });
   } catch (e) {
-    notifyHost({ error: `Download failed: ${e.message}` });
+    port.postMessage({ type: "error", error: `${e.message} (${url})` });
   }
-});
+}
 
-chrome.downloads.onChanged.addListener(async (delta) => {
-  if (!pending.has(delta.id) || !delta.state) return;
-  const state = delta.state.current;
-  if (state === "in_progress") return;
-  pending.delete(delta.id);
-  if (state === "complete") {
-    const [item] = await chrome.downloads.search({ id: delta.id });
-    notifyHost({ path: item.filename });
-  } else {
-    notifyHost({ error: "Download was interrupted" });
+function fileName(res, url) {
+  const cd = res.headers.get("content-disposition") || "";
+  let m = cd.match(/filename\*\s*=\s*[^']*''([^;]+)/i);
+  if (m) { try { return decodeURIComponent(m[1].trim().replace(/^"|"$/g, "")); } catch {} }
+  m = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i);
+  if (m) return m[1].trim();
+  try {
+    const last = new URL(res.url || url).pathname.split("/").filter(Boolean).pop();
+    if (last) return decodeURIComponent(last);
+  } catch {}
+  return "download";
+}
+
+function toBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   }
-});
-
-function notifyHost(msg) {
-  chrome.runtime.sendNativeMessage(HOST, msg, () => void chrome.runtime.lastError);
+  return btoa(s);
 }
